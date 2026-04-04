@@ -1,33 +1,45 @@
+import fs from "node:fs";
+import path from "node:path";
+
 import { describe, expect, it, vi } from "vitest";
 
 import { extractJson, repairWithLLM } from "../../src/utils/jsonRepair.js";
 import type { LLMProvider } from "../../src/types/index.js";
 
+const fixturePath = (fileName: string): string =>
+  path.resolve(process.cwd(), "tests/fixtures/llm-responses", fileName);
+
+const pemeResponse = fs.readFileSync(fixturePath("peme-response.json"), "utf8");
+const withMarkdownFence = fs.readFileSync(
+  fixturePath("with-markdown-fence.txt"),
+  "utf8",
+);
+const withPreamble = fs.readFileSync(fixturePath("with-preamble.txt"), "utf8");
+const unparseable = fs.readFileSync(fixturePath("unparseable.txt"), "utf8");
+
 describe("extractJson", () => {
   it("returns clean JSON objects unchanged", () => {
-    const raw = '{"documentType":"COC","confidence":"HIGH"}';
-
-    expect(extractJson(raw)).toBe(raw);
+    expect(extractJson(pemeResponse)).toBe(pemeResponse.trim());
   });
 
   it("extracts JSON wrapped in markdown fences", () => {
-    const raw = '```json\n{"documentType":"COC","confidence":"HIGH"}\n```';
-
-    expect(extractJson(raw)).toBe('{"documentType":"COC","confidence":"HIGH"}');
+    expect(extractJson(withMarkdownFence)).toBe(
+      '{\n  "result": "ok",\n  "nested": {\n    "value": 1\n  }\n}',
+    );
   });
 
   it("extracts JSON preceded by explanatory text", () => {
-    const raw =
-      'Here is the extracted result:\n{"documentType":"COC","confidence":"HIGH"}';
-
-    expect(extractJson(raw)).toBe('{"documentType":"COC","confidence":"HIGH"}');
+    expect(extractJson(withPreamble)).toBe(
+      '{\n  "result": "ok",\n  "nested": {\n    "value": 2\n  }\n}',
+    );
   });
 
   it("extracts JSON when both a preamble and markdown fences are present", () => {
-    const raw =
-      'The structured result is below:\n```json\n{"documentType":"COC","confidence":"HIGH"}\n```';
+    const raw = `The structured result is below:\n${withMarkdownFence}`;
 
-    expect(extractJson(raw)).toBe('{"documentType":"COC","confidence":"HIGH"}');
+    expect(extractJson(raw)).toBe(
+      '{\n  "result": "ok",\n  "nested": {\n    "value": 1\n  }\n}',
+    );
   });
 
   it("finds the outermost braces for deeply nested JSON", () => {
@@ -54,9 +66,7 @@ describe("extractJson", () => {
   });
 
   it("returns null when the extracted brace range is not valid JSON", () => {
-    const raw = 'prefix {"documentType":} suffix';
-
-    expect(extractJson(raw)).toBe(null);
+    expect(extractJson(`prefix { invalid json } suffix ${unparseable}`)).toBe(null);
   });
 });
 

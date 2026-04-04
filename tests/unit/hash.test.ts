@@ -3,6 +3,12 @@ import { describe, expect, it } from "vitest";
 import { sha256 } from "../../src/utils/hash.js";
 
 describe("sha256", () => {
+  it("returns the expected digest for hello", () => {
+    expect(sha256(Buffer.from("hello"))).toBe(
+      "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+    );
+  });
+
   it("returns a consistent hash for the same buffer", () => {
     const buffer = Buffer.from("seafarer-document");
 
@@ -20,11 +26,5 @@ describe("sha256", () => {
     const empty = Buffer.alloc(0);
 
     expect(sha256(empty)).toBe(sha256(empty));
-  });
-
-  it("returns a 64-character hexadecimal digest", () => {
-    const hash = sha256(Buffer.from("certificate"));
-
-    expect(hash).toMatch(/^[a-f0-9]{64}$/);
   });
 });

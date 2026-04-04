@@ -13,6 +13,7 @@ import type { LLMProvider } from "./services/llm/types.js";
 export const createApp = (llm: LLMProvider): express.Application => {
   const app = express();
 
+  app.set("trust proxy", 1);
   app.use(express.json());
   app.use(pinoHttp({ logger }));
   app.use("/api/health", createHealthRouter(llm, { isQueueHealthy }));

@@ -9,12 +9,26 @@ import { db } from "./index.js";
 
 const logger = pino({ level: config.logLevel });
 
+const ensureColumn = (tableName: string, columnName: string, definition: string): void => {
+  const columns = db
+    .prepare<[], { name: string }>(`PRAGMA table_info(${tableName})`)
+    .all()
+    .map((row) => row.name);
+
+  if (!columns.includes(columnName)) {
+    db.exec(`ALTER TABLE ${tableName} ADD COLUMN ${definition}`);
+  }
+};
+
 export const runMigrations = (): void => {
   const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
   const schemaPath = path.resolve(currentDirectory, "./schema.sql");
   const schemaSql = fs.readFileSync(schemaPath, "utf8");
 
   db.exec(schemaSql);
+  ensureColumn("jobs", "file_path", "file_path TEXT");
+  ensureColumn("jobs", "file_name", "file_name TEXT");
+  ensureColumn("jobs", "mime_type", "mime_type TEXT");
 
   const resetResult = db
     .prepare(

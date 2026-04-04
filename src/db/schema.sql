@@ -53,7 +53,10 @@ CREATE TABLE IF NOT EXISTS jobs (
   retryable INTEGER NOT NULL DEFAULT 0,
   queued_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
   started_at TEXT,
-  completed_at TEXT
+  completed_at TEXT,
+  file_path TEXT,
+  file_name TEXT,
+  mime_type TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);

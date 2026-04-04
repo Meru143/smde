@@ -125,6 +125,9 @@ export interface JobRow {
   queued_at: string;
   started_at: string | null;
   completed_at: string | null;
+  file_path: string | null;
+  file_name: string | null;
+  mime_type: AcceptedMimeType | null;
 }
 
 export interface ValidationRow {

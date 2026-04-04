@@ -56,7 +56,9 @@ CREATE TABLE IF NOT EXISTS jobs (
   completed_at TEXT,
   file_path TEXT,
   file_name TEXT,
-  mime_type TEXT
+  mime_type TEXT,
+  webhook_url TEXT,
+  file_data_base64 TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);

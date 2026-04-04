@@ -40,6 +40,7 @@ type RunExtractionParams = {
   fileHash: string;
   llm: LLMProvider;
   timeoutMs: number;
+  existingExtractionId?: string | undefined;
 };
 
 type FailedExtractionParams = {
@@ -49,6 +50,7 @@ type FailedExtractionParams = {
   rawResponse: string;
   errorCode: string;
   processingTimeMs: number;
+  existingExtractionId?: string | undefined;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -91,14 +93,6 @@ const readString = (
 ): string | null => {
   const value = record?.[key];
   return typeof value === "string" ? value : null;
-};
-
-const readBoolean = (
-  record: Record<string, unknown> | undefined,
-  key: string,
-): boolean | null => {
-  const value = record?.[key];
-  return typeof value === "boolean" ? value : null;
 };
 
 const confidenceScore = (confidence: string | null): number => {
@@ -182,6 +176,226 @@ const fetchExtractionById = (id: string): ExtractionRow => {
   return row;
 };
 
+const extractionExists = (id: string): boolean =>
+  db
+    .prepare<[string], { id: string }>("SELECT id FROM extractions WHERE id = ?")
+    .get(id) !== undefined;
+
+const upsertFailedExtractionRecord = (
+  extractionId: string,
+  params: FailedExtractionParams,
+): void => {
+  const values = [
+    params.sessionId,
+    params.fileName,
+    params.fileHash,
+    params.rawResponse,
+    params.processingTimeMs,
+    params.errorCode,
+    PROMPT_VERSION,
+    extractionId,
+  ] as const;
+
+  if (extractionExists(extractionId)) {
+    db.prepare(
+      `UPDATE extractions
+       SET session_id = ?,
+           file_name = ?,
+           file_hash = ?,
+           document_type = NULL,
+           document_name = NULL,
+           applicable_role = NULL,
+           category = NULL,
+           confidence = NULL,
+           holder_name = NULL,
+           date_of_birth = NULL,
+           sirb_number = NULL,
+           passport_number = NULL,
+           fields_json = NULL,
+           validity_json = NULL,
+           compliance_json = NULL,
+           medical_data_json = NULL,
+           flags_json = NULL,
+           detection_reason = NULL,
+           summary = NULL,
+           raw_llm_response = ?,
+           processing_time_ms = ?,
+           status = 'FAILED',
+           error_code = ?,
+           is_expired = 0,
+           days_until_expiry = NULL,
+           prompt_version = ?,
+           created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+       WHERE id = ?`,
+    ).run(...values);
+    return;
+  }
+
+  db.prepare(
+    `INSERT INTO extractions (
+      id, session_id, file_name, file_hash, document_type, document_name,
+      applicable_role, category, confidence, holder_name, date_of_birth,
+      sirb_number, passport_number, fields_json, validity_json, compliance_json,
+      medical_data_json, flags_json, detection_reason, summary, raw_llm_response,
+      processing_time_ms, status, error_code, is_expired, days_until_expiry,
+      prompt_version
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    extractionId,
+    params.sessionId,
+    params.fileName,
+    params.fileHash,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    params.rawResponse,
+    params.processingTimeMs,
+    "FAILED",
+    params.errorCode,
+    0,
+    null,
+    PROMPT_VERSION,
+  );
+};
+
+const upsertCompleteExtractionRecord = (
+  extractionId: string,
+  params: {
+    sessionId: string;
+    fileName: string;
+    fileHash: string;
+    payload: ExtractionPayload;
+    rawText: string;
+    processingTimeMs: number;
+    isExpired: boolean;
+    daysUntilExpiry: number | null;
+    confidence: string | null;
+  },
+): void => {
+  const values = [
+    params.sessionId,
+    params.fileName,
+    params.fileHash,
+    readString(params.payload.detection, "documentType"),
+    readString(params.payload.detection, "documentName"),
+    readString(params.payload.detection, "applicableRole"),
+    readString(params.payload.detection, "category"),
+    params.confidence,
+    readString(params.payload.holder, "fullName"),
+    readString(params.payload.holder, "dateOfBirth"),
+    readString(params.payload.holder, "sirbNumber"),
+    readString(params.payload.holder, "passportNumber"),
+    JSON.stringify(params.payload.fields ?? []),
+    JSON.stringify({
+      ...(params.payload.validity ?? {}),
+      isExpired: params.isExpired,
+      daysUntilExpiry: params.daysUntilExpiry,
+    }),
+    JSON.stringify(params.payload.compliance ?? {}),
+    JSON.stringify(params.payload.medicalData ?? {}),
+    JSON.stringify(params.payload.flags ?? []),
+    readString(params.payload.detection, "detectionReason"),
+    params.payload.summary ?? null,
+    params.rawText,
+    params.processingTimeMs,
+    params.isExpired ? 1 : 0,
+    params.daysUntilExpiry,
+    PROMPT_VERSION,
+    extractionId,
+  ] as const;
+
+  if (extractionExists(extractionId)) {
+    db.prepare(
+      `UPDATE extractions
+       SET session_id = ?,
+           file_name = ?,
+           file_hash = ?,
+           document_type = ?,
+           document_name = ?,
+           applicable_role = ?,
+           category = ?,
+           confidence = ?,
+           holder_name = ?,
+           date_of_birth = ?,
+           sirb_number = ?,
+           passport_number = ?,
+           fields_json = ?,
+           validity_json = ?,
+           compliance_json = ?,
+           medical_data_json = ?,
+           flags_json = ?,
+           detection_reason = ?,
+           summary = ?,
+           raw_llm_response = ?,
+           processing_time_ms = ?,
+           status = 'COMPLETE',
+           error_code = NULL,
+           is_expired = ?,
+           days_until_expiry = ?,
+           prompt_version = ?,
+           created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+       WHERE id = ?`,
+    ).run(...values);
+    return;
+  }
+
+  db.prepare(
+    `INSERT INTO extractions (
+      id, session_id, file_name, file_hash, document_type, document_name,
+      applicable_role, category, confidence, holder_name, date_of_birth,
+      sirb_number, passport_number, fields_json, validity_json, compliance_json,
+      medical_data_json, flags_json, detection_reason, summary, raw_llm_response,
+      processing_time_ms, status, error_code, is_expired, days_until_expiry,
+      prompt_version
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    extractionId,
+    params.sessionId,
+    params.fileName,
+    params.fileHash,
+    readString(params.payload.detection, "documentType"),
+    readString(params.payload.detection, "documentName"),
+    readString(params.payload.detection, "applicableRole"),
+    readString(params.payload.detection, "category"),
+    params.confidence,
+    readString(params.payload.holder, "fullName"),
+    readString(params.payload.holder, "dateOfBirth"),
+    readString(params.payload.holder, "sirbNumber"),
+    readString(params.payload.holder, "passportNumber"),
+    JSON.stringify(params.payload.fields ?? []),
+    JSON.stringify({
+      ...(params.payload.validity ?? {}),
+      isExpired: params.isExpired,
+      daysUntilExpiry: params.daysUntilExpiry,
+    }),
+    JSON.stringify(params.payload.compliance ?? {}),
+    JSON.stringify(params.payload.medicalData ?? {}),
+    JSON.stringify(params.payload.flags ?? []),
+    readString(params.payload.detection, "detectionReason"),
+    params.payload.summary ?? null,
+    params.rawText,
+    params.processingTimeMs,
+    "COMPLETE",
+    null,
+    params.isExpired ? 1 : 0,
+    params.daysUntilExpiry,
+    PROMPT_VERSION,
+  );
+};
+
 export const computeFileHash = (buffer: Buffer): string => sha256(buffer);
 
 export const checkDuplicate = (
@@ -212,54 +426,12 @@ export const ensureSession = (sessionId?: string): string => {
   return generatedSessionId;
 };
 
-export const persistFailedExtraction = ({
-  sessionId,
-  fileName,
-  fileHash,
-  rawResponse,
-  errorCode,
-  processingTimeMs,
-}: FailedExtractionParams): ExtractionRow => {
-  const extractionId = uuidv4();
+export const persistFailedExtraction = (
+  params: FailedExtractionParams,
+): ExtractionRow => {
+  const extractionId = params.existingExtractionId ?? uuidv4();
 
-  db.prepare(
-    `INSERT INTO extractions (
-      id, session_id, file_name, file_hash, document_type, document_name,
-      applicable_role, category, confidence, holder_name, date_of_birth,
-      sirb_number, passport_number, fields_json, validity_json, compliance_json,
-      medical_data_json, flags_json, detection_reason, summary, raw_llm_response,
-      processing_time_ms, status, error_code, is_expired, days_until_expiry,
-      prompt_version
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    extractionId,
-    sessionId,
-    fileName,
-    fileHash,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    rawResponse,
-    processingTimeMs,
-    "FAILED",
-    errorCode,
-    0,
-    null,
-    PROMPT_VERSION,
-  );
+  upsertFailedExtractionRecord(extractionId, params);
 
   return fetchExtractionById(extractionId);
 };
@@ -272,6 +444,7 @@ export const runExtraction = async ({
   fileHash,
   llm,
   timeoutMs,
+  existingExtractionId,
 }: RunExtractionParams): Promise<ExtractionRow> => {
   const base64Data = buffer.toString("base64");
   const start = Date.now();
@@ -296,6 +469,7 @@ export const runExtraction = async ({
         rawResponse: initialResponse.rawText,
         errorCode: "LLM_JSON_PARSE_FAIL",
         processingTimeMs: Date.now() - start,
+        existingExtractionId,
       });
     }
 
@@ -328,50 +502,19 @@ export const runExtraction = async ({
     const dateOfExpiry = readString(parsedPayload.validity, "dateOfExpiry");
     const daysUntilExpiry = parseDateOfExpiry(dateOfExpiry);
     const isExpired = daysUntilExpiry !== null && daysUntilExpiry < 0;
-    const extractionId = uuidv4();
+    const extractionId = existingExtractionId ?? uuidv4();
 
-    db.prepare(
-      `INSERT INTO extractions (
-        id, session_id, file_name, file_hash, document_type, document_name,
-        applicable_role, category, confidence, holder_name, date_of_birth,
-        sirb_number, passport_number, fields_json, validity_json, compliance_json,
-        medical_data_json, flags_json, detection_reason, summary, raw_llm_response,
-        processing_time_ms, status, error_code, is_expired, days_until_expiry,
-        prompt_version
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
-      extractionId,
+    upsertCompleteExtractionRecord(extractionId, {
       sessionId,
       fileName,
       fileHash,
-      readString(parsedPayload.detection, "documentType"),
-      readString(parsedPayload.detection, "documentName"),
-      readString(parsedPayload.detection, "applicableRole"),
-      readString(parsedPayload.detection, "category"),
-      chosenConfidence,
-      readString(parsedPayload.holder, "fullName"),
-      readString(parsedPayload.holder, "dateOfBirth"),
-      readString(parsedPayload.holder, "sirbNumber"),
-      readString(parsedPayload.holder, "passportNumber"),
-      JSON.stringify(parsedPayload.fields ?? []),
-      JSON.stringify({
-        ...(parsedPayload.validity ?? {}),
-        isExpired,
-        daysUntilExpiry,
-      }),
-      JSON.stringify(parsedPayload.compliance ?? {}),
-      JSON.stringify(parsedPayload.medicalData ?? {}),
-      JSON.stringify(parsedPayload.flags ?? []),
-      readString(parsedPayload.detection, "detectionReason"),
-      parsedPayload.summary ?? null,
-      chosenRawText,
-      Date.now() - start,
-      "COMPLETE",
-      null,
-      isExpired ? 1 : 0,
+      payload: parsedPayload,
+      rawText: chosenRawText,
+      processingTimeMs: Date.now() - start,
+      isExpired,
       daysUntilExpiry,
-      PROMPT_VERSION,
-    );
+      confidence: chosenConfidence,
+    });
 
     return fetchExtractionById(extractionId);
   } catch (error) {
@@ -384,6 +527,7 @@ export const runExtraction = async ({
       rawResponse: message,
       errorCode: message === "LLM_TIMEOUT" ? "LLM_TIMEOUT" : "INTERNAL_ERROR",
       processingTimeMs: Date.now() - start,
+      existingExtractionId,
     });
   }
 };

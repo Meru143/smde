@@ -42,6 +42,7 @@ export interface AppConfig {
   llmProvider: LLMProviderName;
   llmModel: string;
   llmApiKey: string;
+  webhookSecret: string;
   databasePath: string;
   maxFileSizeMb: number;
   workerPollIntervalMs: number;
@@ -128,6 +129,8 @@ export interface JobRow {
   file_path: string | null;
   file_name: string | null;
   mime_type: AcceptedMimeType | null;
+  webhook_url: string | null;
+  file_data_base64: string | null;
 }
 
 export interface ValidationRow {

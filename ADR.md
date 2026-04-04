@@ -18,6 +18,8 @@ I built a provider interface. The interface is intentionally small: `extractDocu
 
 The tradeoff is a slightly higher upfront cost in types and adapters, but it pays for itself quickly. Extraction and validation share the same failure handling, timeout policy, and JSON repair flow regardless of provider. That also makes testing easier because the app and worker accept an `LLMProvider` instance directly, which let me run integration tests with a fixture-backed mock instead of a real API.
 
+I also persisted a `promptVersion` alongside each extraction. That matters for three operational reasons: it explains why two runs of the same document may differ after prompt changes, it makes bulk re-extraction possible when the prompt improves, and it gives the team a clean dimension for A/B testing prompt quality without guessing which instructions produced a given result.
+
 ## Question 4: Schema Design
 
 The JSON/TEXT columns for dynamic extraction payloads are acceptable for v1, but they carry obvious risks at scale. They make the ingestion path fast because the service can store heterogeneous documents without re-migrating the schema for every field variant, but they push query complexity into application code and make operational analytics weaker. “Find all sessions where any document has an expired COC” is still possible because I materialized `document_type`, `is_expired`, and `days_until_expiry` as first-class columns, but a broader search like “find every document where any extracted field mentions radar” becomes awkward and slow if everything lives inside opaque JSON text.
@@ -30,4 +32,4 @@ I deliberately skipped authentication and authorization. The assignment focuses 
 
 I also skipped production deployment concerns such as container orchestration, secrets management, metrics dashboards, and distributed tracing. Those matter in a real rollout, but they do not change the core extraction architecture and would have diluted the time available for the LLM, queue, and validation behavior.
 
-I did not implement the optional webhook, retry, and expiry-alert bonus endpoints in the mainline flow. They are useful extensions, but the core service needed stable extraction, validation, reporting, and tests first.
+I also skipped provider benchmarking across multiple vendors. The abstraction is in place, but collecting meaningful accuracy, latency, and cost data would require time with real documents and live quotas that was better spent making the single-provider path reliable first.

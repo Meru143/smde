@@ -16,6 +16,7 @@ process.env.RATE_LIMIT_MAX = "10";
 process.env.RATE_LIMIT_WINDOW_MS = "60000";
 process.env.LOG_LEVEL = "silent";
 process.env.NODE_ENV = "test";
+process.env.WEBHOOK_SECRET = "test-webhook-secret";
 
 const pemeFixture = fs.readFileSync(
   path.resolve(process.cwd(), "tests/fixtures/llm-responses/peme-response.json"),

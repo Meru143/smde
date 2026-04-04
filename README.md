@@ -20,7 +20,9 @@ Fill `LLM_PROVIDER`, `LLM_MODEL`, and `LLM_API_KEY` in `.env` before starting th
 | --- | --- | --- | --- |
 | `POST` | `/api/extract` | Upload a document for extraction | Supports `?mode=sync` and `?mode=async`; multipart field name is `document` |
 | `GET` | `/api/jobs/:jobId` | Poll async extraction status | Returns `QUEUED`, `PROCESSING`, `COMPLETE`, or `FAILED` |
+| `POST` | `/api/jobs/:jobId/retry` | Re-queue a failed async extraction | Rejects jobs that are not `FAILED` or not retryable |
 | `GET` | `/api/sessions/:sessionId` | List extracted documents for a session | Includes detected role, overall health, and pending jobs |
+| `GET` | `/api/sessions/:sessionId/expiring` | List expiring documents for a session | Uses `withinDays`, defaults to `90`, and sorts by urgency |
 | `POST` | `/api/sessions/:sessionId/validate` | Run cross-document compliance validation | Requires at least 2 extracted documents |
 | `GET` | `/api/sessions/:sessionId/report` | Build a structured compliance report | Derived from stored extraction and validation data only |
 | `GET` | `/api/health` | Service health check | Reports database, LLM provider, and queue status |
@@ -33,6 +35,7 @@ Fill `LLM_PROVIDER`, `LLM_MODEL`, and `LLM_API_KEY` in `.env` before starting th
 | `LLM_PROVIDER` | Yes | `anthropic` | LLM vendor selector: `anthropic`, `gemini`, `groq`, or `mistral` |
 | `LLM_MODEL` | Yes | `claude-haiku-4-5-20251001` | Model name used for extraction and validation |
 | `LLM_API_KEY` | Yes | `""` | Provider API key |
+| `WEBHOOK_SECRET` | No | `""` | HMAC secret used to sign optional async completion webhooks |
 | `DATABASE_PATH` | No | `./data/smde.db` | SQLite database file path |
 | `MAX_FILE_SIZE_MB` | No | `10` | Upload size limit for `/api/extract` |
 | `WORKER_POLL_INTERVAL_MS` | No | `2000` | Poll interval for the async worker |
@@ -54,7 +57,7 @@ npm run test:integration
 
 ## Async vs Sync
 
-Use `mode=sync` for small documents when the caller needs the extraction in a single round trip. Use `mode=async` when upload latency matters more than immediate results, when a caller can poll, or when concurrency starts to stack enough work that blocking the request thread is a poor fit. The implementation keeps both modes on the same extraction pipeline, so the difference is scheduling rather than extraction logic.
+Use `mode=sync` for small documents when the caller needs the extraction in a single round trip. Use `mode=async` when upload latency matters more than immediate results, when a caller can poll, or when concurrency starts to stack enough work that blocking the request thread is a poor fit. The async mode also accepts an optional `webhookUrl` form field and signs completion callbacks with `WEBHOOK_SECRET`. The implementation keeps both modes on the same extraction pipeline, so the difference is scheduling rather than extraction logic.
 
 ## LLM Provider Configuration
 

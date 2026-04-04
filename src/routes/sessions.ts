@@ -2,6 +2,7 @@ import express from "express";
 
 import { db } from "../db/index.js";
 import { generateReport } from "../services/report.js";
+import type { LLMProvider } from "../services/llm/types.js";
 import { ValidationDomainError, runValidation } from "../services/validator.js";
 import type { DocumentFlag, ExtractionRow, JobRow, SessionRow } from "../types/index.js";
 import {
@@ -10,7 +11,6 @@ import {
   deriveOverallHealth,
   parseJsonText,
 } from "./helpers.js";
-import type { LLMProvider } from "../services/llm/types.js";
 
 const getSession = (sessionId: string): SessionRow | undefined =>
   db.prepare<[string], SessionRow>("SELECT * FROM sessions WHERE id = ?").get(sessionId);
@@ -70,6 +70,54 @@ export const createSessionsRouter = (llm: LLMProvider): express.Router => {
         id: job.id,
         status: job.status,
         queuedAt: job.queued_at,
+      })),
+    });
+  });
+
+  router.get("/:sessionId/expiring", (req, res) => {
+    const session = getSession(req.params.sessionId);
+
+    if (session === undefined) {
+      res.status(404).json(
+        buildApiError(
+          "SESSION_NOT_FOUND",
+          `Session ${req.params.sessionId} was not found.`,
+        ),
+      );
+      return;
+    }
+
+    const requestedWithinDays = Number.parseInt(
+      typeof req.query.withinDays === "string" ? req.query.withinDays : "90",
+      10,
+    );
+    const withinDays =
+      Number.isNaN(requestedWithinDays) || requestedWithinDays < 0
+        ? 90
+        : requestedWithinDays;
+    const documents = db
+      .prepare<[string, number], ExtractionRow>(
+        `SELECT * FROM extractions
+         WHERE session_id = ?
+           AND days_until_expiry IS NOT NULL
+           AND days_until_expiry >= 0
+           AND days_until_expiry <= ?
+         ORDER BY days_until_expiry ASC`,
+      )
+      .all(req.params.sessionId, withinDays);
+
+    res.status(200).json({
+      sessionId: req.params.sessionId,
+      withinDays,
+      count: documents.length,
+      documents: documents.map((document) => ({
+        documentType: document.document_type,
+        fileName: document.file_name,
+        holderName: document.holder_name,
+        dateOfExpiry:
+          parseJsonText<Record<string, string | null>>(document.validity_json, {})
+            .dateOfExpiry ?? null,
+        daysUntilExpiry: document.days_until_expiry,
       })),
     });
   });

@@ -38,6 +38,8 @@ export const runMigrations = (): void => {
   ensureColumn("jobs", "file_path", "file_path TEXT");
   ensureColumn("jobs", "file_name", "file_name TEXT");
   ensureColumn("jobs", "mime_type", "mime_type TEXT");
+  ensureColumn("jobs", "webhook_url", "webhook_url TEXT");
+  ensureColumn("jobs", "file_data_base64", "file_data_base64 TEXT");
 
   const resetResult = db
     .prepare(

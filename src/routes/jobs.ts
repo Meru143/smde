@@ -6,13 +6,14 @@ import { buildExtractionResponse } from "../services/extractor.js";
 import type { ExtractionRow, JobRow } from "../types/index.js";
 import { buildApiError } from "./helpers.js";
 
+const getJob = (jobId: string): JobRow | undefined =>
+  db.prepare<[string], JobRow>("SELECT * FROM jobs WHERE id = ?").get(jobId);
+
 export const createJobsRouter = (): express.Router => {
   const router = express.Router();
 
   router.get("/:jobId", (req, res) => {
-    const job = db
-      .prepare<[string], JobRow>("SELECT * FROM jobs WHERE id = ?")
-      .get(req.params.jobId);
+    const job = getJob(req.params.jobId);
 
     if (job === undefined) {
       res.status(404).json(
@@ -73,6 +74,62 @@ export const createJobsRouter = (): express.Router => {
       message: job.error_message,
       failedAt: job.completed_at,
       retryable: job.retryable === 1,
+    });
+  });
+
+  router.post("/:jobId/retry", (req, res) => {
+    const job = getJob(req.params.jobId);
+
+    if (job === undefined) {
+      res.status(404).json(
+        buildApiError("JOB_NOT_FOUND", `Job ${req.params.jobId} was not found.`),
+      );
+      return;
+    }
+
+    if (job.status !== "FAILED") {
+      res.status(400).json(
+        buildApiError(
+          "INTERNAL_ERROR",
+          `Job is not in FAILED state; current status: ${job.status}`,
+        ),
+      );
+      return;
+    }
+
+    if (job.retryable === 0) {
+      res.status(400).json(
+        buildApiError("INTERNAL_ERROR", "This job is not retryable"),
+      );
+      return;
+    }
+
+    if (job.file_data_base64 === null && job.file_path === null) {
+      res.status(400).json(
+        buildApiError(
+          "INTERNAL_ERROR",
+          "Original job payload is no longer available for retry.",
+        ),
+      );
+      return;
+    }
+
+    db.prepare<[string]>(
+      `UPDATE jobs
+       SET status = 'QUEUED',
+           started_at = NULL,
+           completed_at = NULL,
+           error_code = NULL,
+           error_message = NULL,
+           retryable = 0,
+           queued_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+       WHERE id = ?`,
+    ).run(job.id);
+
+    res.status(200).json({
+      jobId: job.id,
+      status: "QUEUED",
+      pollUrl: `/api/jobs/${job.id}`,
     });
   });
 

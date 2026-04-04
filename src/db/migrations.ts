@@ -22,7 +22,16 @@ const ensureColumn = (tableName: string, columnName: string, definition: string)
 
 export const runMigrations = (): void => {
   const currentDirectory = path.dirname(fileURLToPath(import.meta.url));
-  const schemaPath = path.resolve(currentDirectory, "./schema.sql");
+  const schemaPathCandidates = [
+    path.resolve(currentDirectory, "./schema.sql"),
+    path.resolve(currentDirectory, "../../src/db/schema.sql"),
+  ];
+  const schemaPath = schemaPathCandidates.find((candidate) => fs.existsSync(candidate));
+
+  if (schemaPath === undefined) {
+    throw new Error("Schema SQL file could not be found for migrations.");
+  }
+
   const schemaSql = fs.readFileSync(schemaPath, "utf8");
 
   db.exec(schemaSql);

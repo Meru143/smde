@@ -1,0 +1,49 @@
+{
+  "name": "smde",
+  "version": "1.0.0",
+  "description": "Production-oriented backend API for extracting maritime compliance data from seafarer documents.",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:watch": "vitest",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "coverage": "vitest run --coverage"
+  },
+  "keywords": [],
+  "author": "Meru143",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "0.82.0",
+    "better-sqlite3": "12.8.0",
+    "dotenv": "17.4.0",
+    "express": "5.2.1",
+    "express-rate-limit": "8.3.2",
+    "multer": "2.1.1",
+    "pino": "10.3.1",
+    "pino-http": "11.0.0",
+    "uuid": "13.0.0",
+    "zod": "4.3.6"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "7.6.13",
+    "@types/express": "5.0.6",
+    "@types/multer": "2.1.0",
+    "@types/node": "25.5.2",
+    "@types/supertest": "7.2.0",
+    "@vitest/coverage-v8": "4.1.2",
+    "supertest": "7.2.2",
+    "tsx": "4.21.0",
+    "typescript": "6.0.2",
+    "vitest": "4.1.2"
+  }
+}

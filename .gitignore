@@ -1,0 +1,10 @@
+node_modules/
+dist/
+data/
+.env
+*.db
+uploads/
+*.tsbuildinfo
+.agents/
+.claude/
+skills-lock.json

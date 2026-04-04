@@ -177,7 +177,7 @@ export interface ExtractionResult {
   dateOfBirth: string | null;
   sirbNumber: string | null;
   passportNumber: string | null;
-  fields: JsonObject | null;
+  fields: JsonObject[] | null;
   validity: JsonObject | null;
   compliance: JsonObject | null;
   medicalData: JsonObject | null;

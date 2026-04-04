@@ -1,0 +1,52 @@
+{
+  "detection": {
+    "documentType": "SIRB",
+    "documentName": "Seafarer's Identification and Record Book",
+    "category": "IDENTITY",
+    "applicableRole": "N/A",
+    "isRequired": true,
+    "confidence": "HIGH",
+    "detectionReason": "The document contains a SIRB number and seafarer identity details."
+  },
+  "holder": {
+    "fullName": "Samuel P. Samoya",
+    "dateOfBirth": "12/03/1988",
+    "nationality": "Filipino",
+    "passportNumber": null,
+    "sirbNumber": "C0869326",
+    "rank": "Oiler",
+    "photo": "PRESENT"
+  },
+  "fields": [
+    {
+      "key": "sirb_number",
+      "label": "SIRB Number",
+      "value": "C0869326",
+      "importance": "CRITICAL",
+      "status": "OK"
+    }
+  ],
+  "validity": {
+    "dateOfIssue": "05/06/2021",
+    "dateOfExpiry": "Lifetime",
+    "isExpired": false,
+    "daysUntilExpiry": null,
+    "revalidationRequired": null
+  },
+  "compliance": {
+    "issuingAuthority": "MARINA",
+    "regulationReference": null,
+    "imoModelCourse": null,
+    "recognizedAuthority": true,
+    "limitations": null
+  },
+  "medicalData": {
+    "fitnessResult": "N/A",
+    "drugTestResult": "N/A",
+    "restrictions": null,
+    "specialNotes": null,
+    "expiryDate": null
+  },
+  "flags": [],
+  "summary": "This SIRB establishes the holder's seafarer identity and service record reference. The book does not indicate an expiry date."
+}

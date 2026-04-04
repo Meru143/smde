@@ -1,0 +1,49 @@
+{
+  "detection": {
+    "documentType": "OTHER",
+    "documentName": "Unclear Supporting Document",
+    "category": "OTHER",
+    "applicableRole": "N/A",
+    "isRequired": false,
+    "confidence": "LOW",
+    "detectionReason": "The visible content is incomplete and does not clearly match the maritime taxonomy."
+  },
+  "holder": {
+    "fullName": null,
+    "dateOfBirth": null,
+    "nationality": null,
+    "passportNumber": null,
+    "sirbNumber": null,
+    "rank": null,
+    "photo": "ABSENT"
+  },
+  "fields": [],
+  "validity": {
+    "dateOfIssue": null,
+    "dateOfExpiry": null,
+    "isExpired": false,
+    "daysUntilExpiry": null,
+    "revalidationRequired": null
+  },
+  "compliance": {
+    "issuingAuthority": "Unknown",
+    "regulationReference": null,
+    "imoModelCourse": null,
+    "recognizedAuthority": false,
+    "limitations": null
+  },
+  "medicalData": {
+    "fitnessResult": "N/A",
+    "drugTestResult": "N/A",
+    "restrictions": null,
+    "specialNotes": null,
+    "expiryDate": null
+  },
+  "flags": [
+    {
+      "severity": "MEDIUM",
+      "message": "Document content is too unclear for a confident classification."
+    }
+  ],
+  "summary": "The document could not be confidently classified. A clearer scan is required for reliable extraction."
+}

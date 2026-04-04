@@ -1,0 +1,7 @@
+Here is the extracted result you asked for:
+{
+  "result": "ok",
+  "nested": {
+    "value": 2
+  }
+}

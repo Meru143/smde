@@ -1,0 +1,52 @@
+{
+  "detection": {
+    "documentType": "PEME",
+    "documentName": "Pre-Employment Medical Examination",
+    "category": "MEDICAL",
+    "applicableRole": "ENGINE",
+    "isRequired": true,
+    "confidence": "HIGH",
+    "detectionReason": "The form title and medical findings identify it as a PEME certificate."
+  },
+  "holder": {
+    "fullName": "Samuel P. Samoya",
+    "dateOfBirth": "12/03/1988",
+    "nationality": "Filipino",
+    "passportNumber": "P12345",
+    "sirbNumber": "C0869326",
+    "rank": "Oiler",
+    "photo": "PRESENT"
+  },
+  "fields": [
+    {
+      "key": "fitness_result",
+      "label": "Fitness Result",
+      "value": "FIT",
+      "importance": "CRITICAL",
+      "status": "OK"
+    }
+  ],
+  "validity": {
+    "dateOfIssue": "06/01/2025",
+    "dateOfExpiry": "06/01/2027",
+    "isExpired": false,
+    "daysUntilExpiry": null,
+    "revalidationRequired": false
+  },
+  "compliance": {
+    "issuingAuthority": "Maritime Medical Clinic",
+    "regulationReference": null,
+    "imoModelCourse": null,
+    "recognizedAuthority": true,
+    "limitations": null
+  },
+  "medicalData": {
+    "fitnessResult": "FIT",
+    "drugTestResult": "NEGATIVE",
+    "restrictions": null,
+    "specialNotes": "Cleared by cardiologist.",
+    "expiryDate": "06/01/2027"
+  },
+  "flags": [],
+  "summary": "This PEME confirms the holder is medically fit for duty. No immediate medical compliance concerns were found."
+}

@@ -1,0 +1,52 @@
+{
+  "detection": {
+    "documentType": "COC",
+    "documentName": "Certificate of Competency",
+    "category": "CERTIFICATION",
+    "applicableRole": "DECK",
+    "isRequired": true,
+    "confidence": "HIGH",
+    "detectionReason": "The certificate heading and STCW references indicate a Certificate of Competency."
+  },
+  "holder": {
+    "fullName": "Francisco J. Salonoy",
+    "dateOfBirth": "12/03/1988",
+    "nationality": "Filipino",
+    "passportNumber": "P99887",
+    "sirbNumber": "SIRB-4421",
+    "rank": "Chief Officer",
+    "photo": "PRESENT"
+  },
+  "fields": [
+    {
+      "key": "license_number",
+      "label": "License Number",
+      "value": "COC-88219",
+      "importance": "CRITICAL",
+      "status": "OK"
+    }
+  ],
+  "validity": {
+    "dateOfIssue": "01/01/2024",
+    "dateOfExpiry": "01/01/2029",
+    "isExpired": false,
+    "daysUntilExpiry": null,
+    "revalidationRequired": false
+  },
+  "compliance": {
+    "issuingAuthority": "MARINA",
+    "regulationReference": "STCW II/2",
+    "imoModelCourse": null,
+    "recognizedAuthority": true,
+    "limitations": null
+  },
+  "medicalData": {
+    "fitnessResult": "N/A",
+    "drugTestResult": "N/A",
+    "restrictions": null,
+    "specialNotes": null,
+    "expiryDate": null
+  },
+  "flags": [],
+  "summary": "This certificate confirms deck officer competency under the stated STCW regulation. The certificate is current and issued by a recognized authority."
+}

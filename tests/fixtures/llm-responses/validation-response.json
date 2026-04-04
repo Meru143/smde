@@ -1,0 +1,26 @@
+{
+  "holderProfile": {
+    "fullName": "Samuel P. Samoya",
+    "dateOfBirth": "12/03/1988",
+    "sirbNumber": "C0869326",
+    "passportNumber": "P12345",
+    "detectedRole": "ENGINE",
+    "nationality": "Filipino"
+  },
+  "consistencyChecks": [
+    {
+      "field": "fullName",
+      "status": "CONSISTENT",
+      "message": "The holder name is consistent across the dossier."
+    }
+  ],
+  "missingDocuments": [],
+  "expiringDocuments": [],
+  "medicalFlags": [],
+  "overallStatus": "APPROVED",
+  "overallScore": 92,
+  "summary": "The dossier is internally consistent and currently compliant for hiring.",
+  "recommendations": [
+    "Proceed with hire."
+  ]
+}

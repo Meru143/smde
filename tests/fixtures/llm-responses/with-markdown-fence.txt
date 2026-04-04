@@ -1,0 +1,8 @@
+```json
+{
+  "result": "ok",
+  "nested": {
+    "value": 1
+  }
+}
+```

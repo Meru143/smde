@@ -1,3 +1,5 @@
+import fs from "node:fs";
+
 import type { Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 
@@ -31,6 +33,10 @@ export const extractRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   handler: (req: Request, res: Response) => {
+    if (req.file?.path !== undefined && fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+    }
+
     const payload = buildRateLimitBody(req as RequestWithRateLimit);
     const retryAfterSeconds = Math.max(1, Math.ceil((payload.retryAfterMs ?? 0) / 1000));
 

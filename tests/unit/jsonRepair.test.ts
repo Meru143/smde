@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { extractJson } from "../../src/utils/jsonRepair.js";
+import { extractJson, repairWithLLM } from "../../src/utils/jsonRepair.js";
+import type { LLMProvider } from "../../src/types/index.js";
 
 describe("extractJson", () => {
   it("returns clean JSON objects unchanged", () => {
@@ -56,5 +57,46 @@ describe("extractJson", () => {
     const raw = 'prefix {"documentType":} suffix';
 
     expect(extractJson(raw)).toBe(null);
+  });
+});
+
+describe("repairWithLLM", () => {
+  it("returns repaired JSON extracted from the LLM response", async () => {
+    const extractDocument = vi.fn(async () => ({
+      rawText: 'Here is the cleaned payload: {"fixed":true}',
+      parsedJson: null,
+      durationMs: 12,
+    }));
+
+    const llm: LLMProvider = {
+      extractDocument,
+      validateDocuments: vi.fn(),
+      isHealthy: vi.fn(),
+    };
+
+    const result = await repairWithLLM("broken response", llm, 30000);
+
+    expect(result).toBe('{"fixed":true}');
+    expect(extractDocument).toHaveBeenCalledWith(
+      expect.objectContaining({
+        base64Data: "",
+        mimeType: "image/png",
+        timeoutMs: 30000,
+      }),
+    );
+  });
+
+  it("returns null when the repair response still has no valid JSON", async () => {
+    const llm: LLMProvider = {
+      extractDocument: vi.fn(async () => ({
+        rawText: "still broken",
+        parsedJson: null,
+        durationMs: 8,
+      })),
+      validateDocuments: vi.fn(),
+      isHealthy: vi.fn(),
+    };
+
+    await expect(repairWithLLM("broken response", llm, 30000)).resolves.toBe(null);
   });
 });

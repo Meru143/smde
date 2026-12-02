@@ -9,13 +9,13 @@ import type { LLMProvider } from "../../src/types/index.js";
 const fixturePath = (fileName: string): string =>
   path.resolve(process.cwd(), "tests/fixtures/llm-responses", fileName);
 
-const pemeResponse = fs.readFileSync(fixturePath("peme-response.json"), "utf8");
-const withMarkdownFence = fs.readFileSync(
-  fixturePath("with-markdown-fence.txt"),
-  "utf8",
-);
-const withPreamble = fs.readFileSync(fixturePath("with-preamble.txt"), "utf8");
-const unparseable = fs.readFileSync(fixturePath("unparseable.txt"), "utf8");
+const readFixture = (fileName: string): string =>
+  fs.readFileSync(fixturePath(fileName), "utf8").replace(/\r\n/g, "\n");
+
+const pemeResponse = readFixture("peme-response.json");
+const withMarkdownFence = readFixture("with-markdown-fence.txt");
+const withPreamble = readFixture("with-preamble.txt");
+const unparseable = readFixture("unparseable.txt");
 
 describe("extractJson", () => {
   it("returns clean JSON objects unchanged", () => {

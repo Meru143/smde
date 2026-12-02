@@ -259,4 +259,27 @@ describe("extractor service", () => {
       revalidationRequired: false,
     });
   });
+
+  it("parses DD/MM/YYYY and ISO expiry dates while rejecting invalid calendar rollovers", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-06-15T12:00:00Z"));
+      const { parseDateOfExpiry } = await loadExtractorContext();
+
+      expect(parseDateOfExpiry("20/06/2026")).toBe(5);
+      expect(parseDateOfExpiry("20-06-2026")).toBe(5);
+      expect(parseDateOfExpiry("2026-06-20")).toBe(5);
+      expect(parseDateOfExpiry("2026/06/20")).toBe(5);
+      expect(parseDateOfExpiry("2026-06-10")).toBe(-5);
+      expect(parseDateOfExpiry("No Expiry")).toBeNull();
+      expect(parseDateOfExpiry("lifetime")).toBeNull();
+      expect(parseDateOfExpiry(null)).toBeNull();
+      expect(parseDateOfExpiry("31/02/2026")).toBeNull();
+      expect(parseDateOfExpiry("32/13/2026")).toBeNull();
+      expect(parseDateOfExpiry("//")).toBeNull();
+      expect(parseDateOfExpiry("06/01/27")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

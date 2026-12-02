@@ -108,27 +108,54 @@ const confidenceScore = (confidence: string | null): number => {
   }
 };
 
-const parseDateOfExpiry = (dateOfExpiry: string | null): number | null => {
+export const parseDateOfExpiry = (dateOfExpiry: string | null): number | null => {
+  if (dateOfExpiry === null) {
+    return null;
+  }
+
+  const trimmed = dateOfExpiry.trim();
+  const normalized = trimmed.toLowerCase();
   if (
-    dateOfExpiry === null ||
-    dateOfExpiry === "No Expiry" ||
-    dateOfExpiry === "Lifetime"
+    trimmed.length === 0 ||
+    normalized === "no expiry" ||
+    normalized === "lifetime"
   ) {
     return null;
   }
 
-  const [day, month, year] = dateOfExpiry.split("/");
+  let day: number;
+  let month: number;
+  let year: number;
 
-  if (day === undefined || month === undefined || year === undefined) {
+  const isoMatch = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(trimmed);
+  if (isoMatch !== null) {
+    year = Number(isoMatch[1]);
+    month = Number(isoMatch[2]);
+    day = Number(isoMatch[3]);
+  } else {
+    const dmyMatch = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(trimmed);
+    if (dmyMatch === null) {
+      return null;
+    }
+    day = Number(dmyMatch[1]);
+    month = Number(dmyMatch[2]);
+    year = Number(dmyMatch[3]);
+  }
+
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
     return null;
   }
 
-  const expiryTime = Date.UTC(Number(year), Number(month) - 1, Number(day));
-
-  if (Number.isNaN(expiryTime)) {
+  const expiryDate = new Date(Date.UTC(year, month - 1, day));
+  if (
+    expiryDate.getUTCFullYear() !== year ||
+    expiryDate.getUTCMonth() !== month - 1 ||
+    expiryDate.getUTCDate() !== day
+  ) {
     return null;
   }
 
+  const expiryTime = expiryDate.getTime();
   const now = new Date();
   const todayTime = Date.UTC(
     now.getUTCFullYear(),
@@ -176,61 +203,10 @@ const fetchExtractionById = (id: string): ExtractionRow => {
   return row;
 };
 
-const extractionExists = (id: string): boolean =>
-  db
-    .prepare<[string], { id: string }>("SELECT id FROM extractions WHERE id = ?")
-    .get(id) !== undefined;
-
 const upsertFailedExtractionRecord = (
   extractionId: string,
   params: FailedExtractionParams,
 ): void => {
-  const values = [
-    params.sessionId,
-    params.fileName,
-    params.fileHash,
-    params.rawResponse,
-    params.processingTimeMs,
-    params.errorCode,
-    PROMPT_VERSION,
-    extractionId,
-  ] as const;
-
-  if (extractionExists(extractionId)) {
-    db.prepare(
-      `UPDATE extractions
-       SET session_id = ?,
-           file_name = ?,
-           file_hash = ?,
-           document_type = NULL,
-           document_name = NULL,
-           applicable_role = NULL,
-           category = NULL,
-           confidence = NULL,
-           holder_name = NULL,
-           date_of_birth = NULL,
-           sirb_number = NULL,
-           passport_number = NULL,
-           fields_json = NULL,
-           validity_json = NULL,
-           compliance_json = NULL,
-           medical_data_json = NULL,
-           flags_json = NULL,
-           detection_reason = NULL,
-           summary = NULL,
-           raw_llm_response = ?,
-           processing_time_ms = ?,
-           status = 'FAILED',
-           error_code = ?,
-           is_expired = 0,
-           days_until_expiry = NULL,
-           prompt_version = ?,
-           created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-       WHERE id = ?`,
-    ).run(...values);
-    return;
-  }
-
   db.prepare(
     `INSERT INTO extractions (
       id, session_id, file_name, file_hash, document_type, document_name,
@@ -239,7 +215,35 @@ const upsertFailedExtractionRecord = (
       medical_data_json, flags_json, detection_reason, summary, raw_llm_response,
       processing_time_ms, status, error_code, is_expired, days_until_expiry,
       prompt_version
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      session_id = excluded.session_id,
+      file_name = excluded.file_name,
+      file_hash = excluded.file_hash,
+      document_type = NULL,
+      document_name = NULL,
+      applicable_role = NULL,
+      category = NULL,
+      confidence = NULL,
+      holder_name = NULL,
+      date_of_birth = NULL,
+      sirb_number = NULL,
+      passport_number = NULL,
+      fields_json = NULL,
+      validity_json = NULL,
+      compliance_json = NULL,
+      medical_data_json = NULL,
+      flags_json = NULL,
+      detection_reason = NULL,
+      summary = NULL,
+      raw_llm_response = excluded.raw_llm_response,
+      processing_time_ms = excluded.processing_time_ms,
+      status = 'FAILED',
+      error_code = excluded.error_code,
+      is_expired = 0,
+      days_until_expiry = NULL,
+      prompt_version = excluded.prompt_version,
+      created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`,
   ).run(
     extractionId,
     params.sessionId,
@@ -285,73 +289,6 @@ const upsertCompleteExtractionRecord = (
     confidence: string | null;
   },
 ): void => {
-  const values = [
-    params.sessionId,
-    params.fileName,
-    params.fileHash,
-    readString(params.payload.detection, "documentType"),
-    readString(params.payload.detection, "documentName"),
-    readString(params.payload.detection, "applicableRole"),
-    readString(params.payload.detection, "category"),
-    params.confidence,
-    readString(params.payload.holder, "fullName"),
-    readString(params.payload.holder, "dateOfBirth"),
-    readString(params.payload.holder, "sirbNumber"),
-    readString(params.payload.holder, "passportNumber"),
-    JSON.stringify(params.payload.fields ?? []),
-    JSON.stringify({
-      ...(params.payload.validity ?? {}),
-      isExpired: params.isExpired,
-      daysUntilExpiry: params.daysUntilExpiry,
-    }),
-    JSON.stringify(params.payload.compliance ?? {}),
-    JSON.stringify(params.payload.medicalData ?? {}),
-    JSON.stringify(params.payload.flags ?? []),
-    readString(params.payload.detection, "detectionReason"),
-    params.payload.summary ?? null,
-    params.rawText,
-    params.processingTimeMs,
-    params.isExpired ? 1 : 0,
-    params.daysUntilExpiry,
-    PROMPT_VERSION,
-    extractionId,
-  ] as const;
-
-  if (extractionExists(extractionId)) {
-    db.prepare(
-      `UPDATE extractions
-       SET session_id = ?,
-           file_name = ?,
-           file_hash = ?,
-           document_type = ?,
-           document_name = ?,
-           applicable_role = ?,
-           category = ?,
-           confidence = ?,
-           holder_name = ?,
-           date_of_birth = ?,
-           sirb_number = ?,
-           passport_number = ?,
-           fields_json = ?,
-           validity_json = ?,
-           compliance_json = ?,
-           medical_data_json = ?,
-           flags_json = ?,
-           detection_reason = ?,
-           summary = ?,
-           raw_llm_response = ?,
-           processing_time_ms = ?,
-           status = 'COMPLETE',
-           error_code = NULL,
-           is_expired = ?,
-           days_until_expiry = ?,
-           prompt_version = ?,
-           created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-       WHERE id = ?`,
-    ).run(...values);
-    return;
-  }
-
   db.prepare(
     `INSERT INTO extractions (
       id, session_id, file_name, file_hash, document_type, document_name,
@@ -360,7 +297,35 @@ const upsertCompleteExtractionRecord = (
       medical_data_json, flags_json, detection_reason, summary, raw_llm_response,
       processing_time_ms, status, error_code, is_expired, days_until_expiry,
       prompt_version
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      session_id = excluded.session_id,
+      file_name = excluded.file_name,
+      file_hash = excluded.file_hash,
+      document_type = excluded.document_type,
+      document_name = excluded.document_name,
+      applicable_role = excluded.applicable_role,
+      category = excluded.category,
+      confidence = excluded.confidence,
+      holder_name = excluded.holder_name,
+      date_of_birth = excluded.date_of_birth,
+      sirb_number = excluded.sirb_number,
+      passport_number = excluded.passport_number,
+      fields_json = excluded.fields_json,
+      validity_json = excluded.validity_json,
+      compliance_json = excluded.compliance_json,
+      medical_data_json = excluded.medical_data_json,
+      flags_json = excluded.flags_json,
+      detection_reason = excluded.detection_reason,
+      summary = excluded.summary,
+      raw_llm_response = excluded.raw_llm_response,
+      processing_time_ms = excluded.processing_time_ms,
+      status = 'COMPLETE',
+      error_code = NULL,
+      is_expired = excluded.is_expired,
+      days_until_expiry = excluded.days_until_expiry,
+      prompt_version = excluded.prompt_version,
+      created_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`,
   ).run(
     extractionId,
     params.sessionId,
